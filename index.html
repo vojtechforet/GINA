@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Výjezdový tablet</title>
+<link rel="stylesheet" href="https://unpkg.com" />
+<style>
+  body { margin: 0; font-family: sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; }
+  #top { background: #b30000; padding: 15px; font-weight: bold; font-size: 18px; text-align: center; }
+  #map { flex: 1; }
+  #panel { background: #1e1e1e; padding: 15px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  button { padding: 12px 16px; font-size: 15px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; flex: 1; min-width: 100px; }
+  .btn-new { background: #e60000; color: white; }
+  .btn-ok { background: #28a745; color: white; }
+  .btn-info { background: #007bff; color: white; }
+</style>
+</head>
+<body>
+
+<div id="top">ČEKÁNÍ NA VÝJEZD...</div>
+<div id="map"></div>
+<div id="panel">
+  <button class="btn-new" onclick="novyVyjezd()">NOVÝ POPLACH</button>
+  <button class="btn-info" onclick="zmenStav('VÝJEZD')">VÝJEZD</button>
+  <button class="btn-ok" onclick="zmenStav('NA MÍSTĚ')">NA MÍSTĚ</button>
+</div>
+
+<script src="https://unpkg.com"></script>
+<script>
+  const map = L.map('map').setView([49.8, 15.5], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+  
+  let mojeLat = null, mojeLon = null, cilMarker = null, jaMarker = null;
+  const udalosti = ["Požár kontejneru", "Strom přes cestu", "Dopravní nehoda", "Záchrana osoby", "Únik provozních kapalin", "Požár trávy"];
+
+  navigator.geolocation.watchPosition(pos => {
+    mojeLat = pos.coords.latitude;
+    mojeLon = pos.coords.longitude;
+    if (!jaMarker) {
+      jaMarker = L.circleMarker([mojeLat, mojeLon], {color: '#00aaff', radius: 8}).addTo(map);
+      map.setView([mojeLat, mojeLon], 15);
+    } else {
+      jaMarker.setLatLng([mojeLat, mojeLon]);
+    }
+  }, () => alert("Povol prosím GPS v prohlížeči!"), {enableHighAccuracy: true});
+
+  function novyVyjezd() {
+    if (!mojeLat) return alert("Čekám na GPS polohu...");
+    const lat = mojeLat + (Math.random() - 0.5) * 0.015;
+    const lon = mojeLon + (Math.random() - 0.5) * 0.015;
+    const typ = udalosti[Math.floor(Math.random() * udalosti.length)];
+    
+    document.getElementById('top').innerText = "POPLACH: " + typ.toUpperCase();
+    if (cilMarker) map.removeLayer(cilMarker);
+    cilMarker = L.marker([lat, lon]).addTo(map).bindPopup(typ).openPopup();
+    map.fitBounds([[mojeLat, mojeLon], [lat, lon]]);
+
+    const hlas = new SpeechSynthesisUtterance("Vyhlášen poplach. " + typ);
+    hlas.lang = 'cs-CZ';
+    window.speechSynthesis.speak(hlas);
+  }
+
+  function zmenStav(stav) {
+    document.getElementById('top').innerText = "STAV: " + stav;
+    if (stav === 'NA MÍSTĚ' && cilMarker) { map.removeLayer(cilMarker); cilMarker = null; }
+  }
+</script>
+</body>
+</html>
