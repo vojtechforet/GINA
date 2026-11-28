@@ -2,170 +2,81 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Výjezdový tablet - Lysice</title>
-<link rel="stylesheet" href="https://unpkg.com" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GINA Lysice</title>
+<link rel="stylesheet" href="https://unpkg.com"/>
 <style>
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden; font-family: sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; }
-  #top { background: #222; padding: 14px 10px; font-weight: bold; font-size: 15px; text-align: center; border-bottom: 2px solid #333; transition: 0.3s; flex-shrink: 0; }
-  #map { flex: 1; width: 100%; background: #2a2a2a; }
-  #panel { background: #1e1e1e; padding: 10px; display: flex; gap: 6px; justify-content: center; flex-shrink: 0; }
-  button { padding: 14px 6px; font-size: 13px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; flex: 1; color: white; }
-  .btn-duty { background: #007bff; }
-  .btn-new { background: #e60000; }
-  .btn-cancel { background: #555; }
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#111;color:#fff;font-family:sans-serif}
+#top{padding:14px;background:#222;text-align:center;font-weight:bold}
+#map{flex:1}
+#panel{padding:10px;background:#1e1e1e;display:flex;gap:6px}
+button{flex:1;padding:14px 4px;border:0;border-radius:8px;color:#fff;font-weight:bold;font-size:13px}
 </style>
 </head>
 <body>
-
 <div id="top">ČEKÁNÍ NA VÝJEZD (LYSICE)</div>
 <div id="map"></div>
 <div id="panel">
-  <button id="dutyBtn" class="btn-duty" onclick="prepniSluzbu()">AUTOMAT: VYP</button>
-  <button class="btn-new" onclick="novyVyjezd()">NOVÝ POPLACH</button>
-  <button class="btn-cancel" onclick="zrusitVyjezd()">UKONČIT</button>
+<button id="b1" style="background:#007bff" onclick="auto()">AUTOMAT: VYP</button>
+<button style="background:#e60000" onclick="poplach()">NOVÝ POPLACH</button>
+<button style="background:#555" onclick="konec()">UKONČIT</button>
 </div>
-
 <script src="https://unpkg.com"></script>
 <script>
-  const lysiceLat = 49.4540;
-  const lysiceLon = 16.5330;
+const LYS=[49.454,16.533],map=L.map('map').setView(LYS,15);
+L.tileLayer('https://openstreetmap.org{z}/{x}/{y}.png').addTo(map);
+let ja=null,cil=null,mark=null,cara=null,sluzba=false,t=null,typ="";
+const u=["Požár kontejneru","Strom přes cestu","Dopravní nehoda","Záchrana osoby","Únik kapalin","Požár trávy"];
 
-  const map = L.map('map').setView([lysiceLat, lysiceLon], 15);
-  
-  L.tileLayer('https://openstreetmap.org{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '© OpenStreetMap'
-  }).addTo(map);
-  
-  let mojeLat = null, mojeLon = null, cilLat = null, cilLon = null, cilTyp = "";
-  let cilMarker = null, jaMarker = null, cara = null;
-  let veSluzbe = false, casovac = null;
-  const udalosti = [
-    "Požár kontejneru", 
-    "Strom přes cestu", 
-    "Dopravní nehoda", 
-    "Záchrana osoby", 
-    "Únik provozních kapalin", 
-    "Požár trávy a porostu",
-    "Technická pomoc - čerpání vody"
-  ];
+function mluv(txt){try{speechSynthesis.cancel();let h=new SpeechSynthesisUtterance(txt);h.lang='cs-CZ';speechSynthesis.speak(h);}catch(e){}}
 
-  function gong() {
-    try {
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      [523.25, 659.25, 783.99].forEach((f, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.frequency.value = f;
-        gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.25);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.25 + 0.4);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(ctx.currentTime + i * 0.25);
-        osc.stop(ctx.currentTime + i * 0.25 + 0.4);
-      });
-    } catch(e) {}
+function auto(){
+  sluzba=!sluzba;
+  let b=document.getElementById('b1');
+  if(sluzba){b.innerText="AUTOMAT: ZAP";b.style.background="#28a745";mluv("Automat zapnut");plan();}
+  else{b.innerText="AUTOMAT: VYP";b.style.background="#007bff";clearTimeout(t);konec();}
+}
+
+function plan(){
+  clearTimeout(t);if(!sluzba)return;
+  document.getElementById('top').style.background="#004085";
+  document.getElementById('top').innerText="AUTOMAT ZAPNUT (ČEKÁNÍ...)";
+  t=setTimeout(poplach,(Math.floor(Math.random()*8)+1)*60000);
+}
+
+navigator.geolocation.watchPosition(p=>{
+  ja=[p.coords.latitude,p.coords.longitude];
+  if(!window.jm)window.jm=L.circleMarker(ja,{color:'#00aaff',radius:8}).addTo(map);
+  else window.jm.setLatLng(ja);
+  if(cil){
+    let d=Math.round(map.distance(ja,cil));
+    if(cara)cara.setLatLngs([ja,cil]);
+    if(d<=25){mluv("Na místě zásahu");konec();if(sluzba)plan();}
+    else document.getElementById('top').innerText="POPLACH: "+typ+" ("+d+" m)";
   }
+},()=>{},{enableHighAccuracy:true});
 
-  function mluv(text) {
-    try {
-      window.speechSynthesis.cancel();
-      const hlas = new SpeechSynthesisUtterance(text);
-      hlas.lang = 'cs-CZ';
-      window.speechSynthesis.speak(hlas);
-    } catch(e) {}
-  }
+function poplach(){
+  clearTimeout(t);
+  let s=ja||LYS;
+  cil=[s+(Math.random()-0.5)*0.02,s+(Math.random()-0.5)*0.025];
+  typ=u[Math.floor(Math.random()*u.length)];
+  if(mark)map.removeLayer(mark);if(cara)map.removeLayer(cara);
+  document.getElementById('top').style.background="#b30000";
+  document.getElementById('top').innerText="POPLACH: "+typ;
+  mark=L.marker(cil).addTo(map).bindPopup(typ).openPopup();
+  cara=L.polyline([s,cil],{color:'red',weight:4}).addTo(map);
+  map.fitBounds([s,cil]);
+  mluv("Vyhlášen poplach. "+typ);
+}
 
-  function prepniSluzbu() {
-    veSluzbe = !veSluzbe;
-    const btn = document.getElementById('dutyBtn');
-    if (veSluzbe) {
-      btn.innerText = "AUTOMAT: ZAP";
-      btn.style.background = "#28a745";
-      gong();
-      mluv("Automatický příjem výjezdů zapnut.");
-      naplanujDalsiPoplach();
-    } else {
-      btn.innerText = "AUTOMAT: VYP";
-      btn.style.background = "#007bff";
-      clearTimeout(casovac);
-      zrusitVyjezd(false);
-    }
-  }
-
-  function naplanujDalsiPoplach() {
-    clearTimeout(casovac);
-    if (!veSluzbe) return;
-    document.getElementById('top').style.background = "#004085";
-    document.getElementById('top').innerText = "AUTOMAT ZAPNUT (ČEKÁNÍ NA VÝJEZD...)";
-    const cekaniMs = (Math.floor(Math.random() * 8) + 1) * 60000;
-    casovac = setTimeout(novyVyjezd, cekaniMs);
-  }
-
-  navigator.geolocation.watchPosition(pos => {
-    mojeLat = pos.coords.latitude;
-    mojeLon = pos.coords.longitude;
-    
-    if (!jaMarker) {
-      jaMarker = L.circleMarker([mojeLat, mojeLon], {color: '#007bff', fillColor: '#00aaff', radius: 8, fillOpacity: 0.9}).addTo(map);
-      map.setView([mojeLat, mojeLon], 15);
-    } else {
-      jaMarker.setLatLng([mojeLat, mojeLon]);
-    }
-
-    if (cilLat !== null) {
-      const vzdalenost = Math.round(map.distance([mojeLat, mojeLon], [cilLat, cilLon]));
-      if (cara) cara.setLatLngs([[mojeLat, mojeLon], [cilLat, cilLon]]);
-
-      if (vzdalenost <= 25) {
-        document.getElementById('top').style.background = "#28a745";
-        document.getElementById('top').innerText = "NA MÍSTĚ ZÁSAHU! (" + cilTyp + ")";
-        mluv("Jednotka na místě zásahu. Událost ukončena.");
-        ukonciCile();
-        if (veSluzbe) setTimeout(naplanujDalsiPoplach, 5000);
-      } else {
-        document.getElementById('top').innerText = "POPLACH: " + cilTyp.toUpperCase() + " (" + vzdalenost + " m)";
-      }
-    }
-  }, () => {}, {enableHighAccuracy: true});
-
-  function novyVyjezd() {
-    clearTimeout(casovac);
-    const zakladLat = mojeLat !== null ? mojeLat : lysiceLat;
-    const zakladLon = mojeLon !== null ? mojeLon : lysiceLon;
-
-    cilLat = zakladLat + (Math.random() - 0.5) * 0.022;
-    cilLon = zakladLon + (Math.random() - 0.5) * 0.028;
-    cilTyp = udalosti[Math.floor(Math.random() * udalosti.length)];
-    
-    ukonciCile(false);
-    document.getElementById('top').style.background = "#b30000";
-    document.getElementById('top').innerText = "POPLACH: " + cilTyp.toUpperCase();
-    
-    cilMarker = L.marker([cilLat, cilLon]).addTo(map).bindPopup(cilTyp).openPopup();
-    cara = L.polyline([[zakladLat, zakladLon], [cilLat, cilLon]], {color: 'red', weight: 4, dashArray: '6, 8'}).addTo(map);
-    map.fitBounds([[zakladLat, zakladLon], [cilLat, cilLon]]);
-
-    gong();
-    setTimeout(() => mluv("Vyhlášen poplach. " + cilTyp), 900);
-  }
-
-  function zrusitVyjezd(pokracovat = true) {
-    ukonciCile();
-    if (veSluzbe && pokracovat) {
-      naplanujDalsiPoplach();
-    } else {
-      document.getElementById('top').style.background = "#222";
-      document.getElementById('top').innerText = "ČEKÁNÍ NA VÝJEZD (LYSICE)";
-    }
-  }
-
-  function ukonciCile(resetCile = true) {
-    if (cilMarker) { map.removeLayer(cilMarker); cilMarker = null; }
-    if (cara) { map.removeLayer(cara); cara = null; }
-    if (resetCile) { cilLat = null; cilLon = null; }
-  }
+function konec(){
+  if(mark)map.removeLayer(mark);if(cara)map.removeLayer(cara);
+  mark=cara=cil=null;
+  if(sluzba)plan();
+  else{document.getElementById('top').style.background="#222";document.getElementById('top').innerText="ČEKÁNÍ NA VÝJEZD (LYSICE)";}
+}
 </script>
 </body>
 </html>
