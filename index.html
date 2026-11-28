@@ -2,15 +2,15 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Výjezdový tablet - Lysice</title>
 <link rel="stylesheet" href="https://unpkg.com" />
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; }
-  #top { background: #222; padding: 16px 10px; font-weight: bold; font-size: 16px; text-align: center; border-bottom: 2px solid #333; transition: 0.3s; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden; font-family: sans-serif; background: #111; color: #fff; display: flex; flex-direction: column; }
+  #top { background: #222; padding: 14px 10px; font-weight: bold; font-size: 15px; text-align: center; border-bottom: 2px solid #333; transition: 0.3s; flex-shrink: 0; }
   #map { flex: 1; width: 100%; background: #2a2a2a; }
-  #panel { background: #1e1e1e; padding: 10px; display: flex; gap: 6px; justify-content: center; }
+  #panel { background: #1e1e1e; padding: 10px; display: flex; gap: 6px; justify-content: center; flex-shrink: 0; }
   button { padding: 14px 6px; font-size: 13px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; flex: 1; color: white; }
   .btn-duty { background: #007bff; }
   .btn-new { background: #e60000; }
@@ -29,17 +29,14 @@
 
 <script src="https://unpkg.com"></script>
 <script>
-  // Výchozí střed: Lysice (49.454, 16.533)
   const lysiceLat = 49.4540;
   const lysiceLon = 16.5330;
 
-  const map = L.map('map').setView([lysiceLat, lysiceLon], 14);
+  const map = L.map('map').setView([lysiceLat, lysiceLon], 15);
   
-  // Mapové podklady Mapy.cz (turistická / základní mapa)
-  L.tileLayer('https://mapy.cz{z}-{x}-{y}', {
-    minZoom: 5,
-    maxZoom: 18,
-    attribution: '© Seznam.cz, a.s.'
+  L.tileLayer('https://openstreetmap.org{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap'
   }).addTo(map);
   
   let mojeLat = null, mojeLon = null, cilLat = null, cilLon = null, cilTyp = "";
@@ -102,7 +99,6 @@
     if (!veSluzbe) return;
     document.getElementById('top').style.background = "#004085";
     document.getElementById('top').innerText = "AUTOMAT ZAPNUT (ČEKÁNÍ NA VÝJEZD...)";
-    // Náhodný čas 1 až 8 minut
     const cekaniMs = (Math.floor(Math.random() * 8) + 1) * 60000;
     casovac = setTimeout(novyVyjezd, cekaniMs);
   }
@@ -132,17 +128,13 @@
         document.getElementById('top').innerText = "POPLACH: " + cilTyp.toUpperCase() + " (" + vzdalenost + " m)";
       }
     }
-  }, () => {
-    console.log("GPS zatím nedostupná, používám střed Lysic.");
-  }, {enableHighAccuracy: true});
+  }, () => {}, {enableHighAccuracy: true});
 
   function novyVyjezd() {
     clearTimeout(casovac);
-    // Pokud není GPS, bere střed Lysic, jinak tvoji aktuální polohu v okolí Lysic
     const zakladLat = mojeLat !== null ? mojeLat : lysiceLat;
     const zakladLon = mojeLon !== null ? mojeLon : lysiceLon;
 
-    // Vygeneruje bod v okolí cca 500 m až 2 km
     cilLat = zakladLat + (Math.random() - 0.5) * 0.022;
     cilLon = zakladLon + (Math.random() - 0.5) * 0.028;
     cilTyp = udalosti[Math.floor(Math.random() * udalosti.length)];
@@ -151,9 +143,9 @@
     document.getElementById('top').style.background = "#b30000";
     document.getElementById('top').innerText = "POPLACH: " + cilTyp.toUpperCase();
     
-    cilMarker = L.marker([cilLat, cilLon]).addTo(map).bindPopup("<b>" + cilTyp + "</b>").openPopup();
+    cilMarker = L.marker([cilLat, cilLon]).addTo(map).bindPopup(cilTyp).openPopup();
     cara = L.polyline([[zakladLat, zakladLon], [cilLat, cilLon]], {color: 'red', weight: 4, dashArray: '6, 8'}).addTo(map);
-    map.fitBounds([[zakladLat, zakladLon], [cilLat, cilLon]], {padding: [40, 40]});
+    map.fitBounds([[zakladLat, zakladLon], [cilLat, cilLon]]);
 
     gong();
     setTimeout(() => mluv("Vyhlášen poplach. " + cilTyp), 900);
