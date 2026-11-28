@@ -24,58 +24,94 @@ button{flex:1;padding:14px 4px;border:0;border-radius:8px;color:#fff;font-weight
 </div>
 <script src="https://unpkg.com"></script>
 <script>
-const LYS=[49.454,16.533],map=L.map('map').setView(LYS,15);
+const map = L.map('map').setView([49.454, 16.533], 15);
 L.tileLayer('https://openstreetmap.org{z}/{x}/{y}.png').addTo(map);
-let ja=null,cil=null,mark=null,cara=null,sluzba=false,t=null,typ="";
-const u=["Požár kontejneru","Strom přes cestu","Dopravní nehoda","Záchrana osoby","Únik kapalin","Požár trávy"];
 
-function mluv(txt){try{speechSynthesis.cancel();let h=new SpeechSynthesisUtterance(txt);h.lang='cs-CZ';speechSynthesis.speak(h);}catch(e){}}
+let jaLat = null, jaLon = null, cilLat = null, cilLon = null;
+let mark = null, cara = null, jm = null, sluzba = false, t = null, typ = "";
+const u = ["Požár kontejneru", "Strom přes cestu", "Dopravní nehoda", "Záchrana osoby", "Únik kapalin", "Požár trávy"];
 
-function auto(){
-  sluzba=!sluzba;
-  let b=document.getElementById('b1');
-  if(sluzba){b.innerText="AUTOMAT: ZAP";b.style.background="#28a745";mluv("Automat zapnut");plan();}
-  else{b.innerText="AUTOMAT: VYP";b.style.background="#007bff";clearTimeout(t);konec();}
+function mluv(txt) {
+  try {
+    speechSynthesis.cancel();
+    let h = new SpeechSynthesisUtterance(txt);
+    h.lang = 'cs-CZ';
+    speechSynthesis.speak(h);
+  } catch(e) {}
 }
 
-function plan(){
-  clearTimeout(t);if(!sluzba)return;
-  document.getElementById('top').style.background="#004085";
-  document.getElementById('top').innerText="AUTOMAT ZAPNUT (ČEKÁNÍ...)";
-  t=setTimeout(poplach,(Math.floor(Math.random()*8)+1)*60000);
-}
-
-navigator.geolocation.watchPosition(p=>{
-  ja=[p.coords.latitude,p.coords.longitude];
-  if(!window.jm)window.jm=L.circleMarker(ja,{color:'#00aaff',radius:8}).addTo(map);
-  else window.jm.setLatLng(ja);
-  if(cil){
-    let d=Math.round(map.distance(ja,cil));
-    if(cara)cara.setLatLngs([ja,cil]);
-    if(d<=25){mluv("Na místě zásahu");konec();if(sluzba)plan();}
-    else document.getElementById('top').innerText="POPLACH: "+typ+" ("+d+" m)";
+function auto() {
+  sluzba = !sluzba;
+  let b = document.getElementById('b1');
+  if (sluzba) {
+    b.innerText = "AUTOMAT: ZAP";
+    b.style.background = "#28a745";
+    mluv("Automat zapnut");
+    plan();
+  } else {
+    b.innerText = "AUTOMAT: VYP";
+    b.style.background = "#007bff";
+    clearTimeout(t);
+    konec();
   }
-},()=>{},{enableHighAccuracy:true});
-
-function poplach(){
-  clearTimeout(t);
-  let s=ja||LYS;
-  cil=[s+(Math.random()-0.5)*0.02,s+(Math.random()-0.5)*0.025];
-  typ=u[Math.floor(Math.random()*u.length)];
-  if(mark)map.removeLayer(mark);if(cara)map.removeLayer(cara);
-  document.getElementById('top').style.background="#b30000";
-  document.getElementById('top').innerText="POPLACH: "+typ;
-  mark=L.marker(cil).addTo(map).bindPopup(typ).openPopup();
-  cara=L.polyline([s,cil],{color:'red',weight:4}).addTo(map);
-  map.fitBounds([s,cil]);
-  mluv("Vyhlášen poplach. "+typ);
 }
 
-function konec(){
-  if(mark)map.removeLayer(mark);if(cara)map.removeLayer(cara);
-  mark=cara=cil=null;
-  if(sluzba)plan();
-  else{document.getElementById('top').style.background="#222";document.getElementById('top').innerText="ČEKÁNÍ NA VÝJEZD (LYSICE)";}
+function plan() {
+  clearTimeout(t);
+  if (!sluzba) return;
+  document.getElementById('top').style.background = "#004085";
+  document.getElementById('top').innerText = "AUTOMAT ZAPNUT (ČEKÁNÍ...)";
+  t = setTimeout(poplach, (Math.floor(Math.random() * 8) + 1) * 60000);
+}
+
+navigator.geolocation.watchPosition(p => {
+  jaLat = p.coords.latitude;
+  jaLon = p.coords.longitude;
+  if (!jm) {
+    jm = L.circleMarker([jaLat, jaLon], {color: '#00aaff', radius: 8}).addTo(map);
+    map.setView([jaLat, jaLon], 15);
+  } else {
+    jm.setLatLng([jaLat, jaLon]);
+  }
+  if (cilLat !== null) {
+    let d = Math.round(map.distance([jaLat, jaLon], [cilLat, cilLon]));
+    if (cara) cara.setLatLngs([[jaLat, jaLon], [cilLat, cilLon]]);
+    if (d <= 25) {
+      mluv("Na místě zásahu");
+      konec();
+      if (sluzba) plan();
+    } else {
+      document.getElementById('top').innerText = "POPLACH: " + typ + " (" + d + " m)";
+    }
+  }
+}, () => {}, {enableHighAccuracy: true});
+
+function poplach() {
+  clearTimeout(t);
+  let sLat = jaLat !== null ? jaLat : 49.454;
+  let sLon = jaLon !== null ? jaLon : 16.533;
+  cilLat = sLat + (Math.random() - 0.5) * 0.02;
+  cilLon = sLon + (Math.random() - 0.5) * 0.025;
+  typ = u[Math.floor(Math.random() * u.length)];
+  if (mark) map.removeLayer(mark);
+  if (cara) map.removeLayer(cara);
+  document.getElementById('top').style.background = "#b30000";
+  document.getElementById('top').innerText = "POPLACH: " + typ;
+  mark = L.marker([cilLat, cilLon]).addTo(map).bindPopup(typ).openPopup();
+  cara = L.polyline([[sLat, sLon], [cilLat, cilLon]], {color: 'red', weight: 4}).addTo(map);
+  map.fitBounds([[sLat, sLon], [cilLat, cilLon]]);
+  mluv("Vyhlášen poplach. " + typ);
+}
+
+function konec() {
+  if (mark) map.removeLayer(mark);
+  if (cara) map.removeLayer(cara);
+  mark = cara = cilLat = cilLon = null;
+  if (sluzba) plan();
+  else {
+    document.getElementById('top').style.background = "#222";
+    document.getElementById('top').innerText = "ČEKÁNÍ NA VÝJEZD (LYSICE)";
+  }
 }
 </script>
 </body>
